@@ -1,0 +1,67 @@
+version: '3.8'
+
+services:
+  traefik:
+    image: traefik:v2.11
+    container_name: traefik
+    command:
+      - --providers.docker=true
+      - --providers.docker.exposedbydefault=false
+      - --entrypoints.web.address=:80
+      - --entrypoints.websecure.address=:443
+      - --api.insecure=false
+      - --certificatesresolvers.myresolver.acme.tlschallenge=true
+      - --certificatesresolvers.myresolver.acme.email=${LETSENCRYPT_EMAIL:-you@example.com}
+      - --certificatesresolvers.myresolver.acme.storage=/letsencrypt/acme.json
+    ports:
+      - '80:80'
+      - '443:443'
+    volumes:
+      - /var/run/docker.sock:/var/run/docker.sock:ro
+      - ./proxy/letsencrypt:/letsencrypt
+    networks:
+      - web
+    restart: unless-stopped
+
+  backend:
+    build: ./backend
+    container_name: tunisia_store_backend_prod
+    env_file:
+      - ./backend/.env.production
+    volumes:
+      - ./backend/data:/app/data
+    labels:
+      - "traefik.enable=true"
+      - "traefik.http.routers.backend.rule=Host(`api.${DOMAIN}`) || Host(`api.${DOMAIN:-your-domain.com}`) || PathPrefix(`/api`)"
+      - "traefik.http.routers.backend.entrypoints=websecure"
+      - "traefik.http.routers.backend.tls=true"
+      - "traefik.http.routers.backend.tls.certresolver=myresolver"
+    networks:
+      - web
+    restart: unless-stopped
+
+  frontend:
+    build: ./frontend
+    container_name: tunisia_store_frontend_prod
+    depends_on:
+      - backend
+    labels:
+      - "traefik.enable=true"
+      - "traefik.http.routers.frontend.rule=Host(`${DOMAIN}`) || Host(`${DOMAIN:-your-domain.com}`)"
+      - "traefik.http.routers.frontend.entrypoints=websecure"
+      - "traefik.http.routers.frontend.tls=true"
+      - "traefik.http.routers.frontend.tls.certresolver=myresolver"
+    networks:
+      - web
+    restart: unless-stopped
+
+networks:
+  web:
+    external: false
+
+# Usage:
+# 1) Copy backend/.env.production.example -> backend/.env.production and set values.
+# 2) Export DOMAIN environment variable (or create a .env file with DOMAIN and LETSENCRYPT_EMAIL):
+#    $env:DOMAIN = "shop.example.com" (PowerShell)
+# 3) Start: docker compose -f docker-compose.prod.yml up -d --build
+# Traefik will obtain Let’s Encrypt certs when DNS for DOMAIN points to the server's public IP.

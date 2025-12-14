@@ -1,0 +1,8 @@
+# Traefik dynamic config (empty for now, labels used on services)
+# If you want to add middlewares or redirect rules, add them here.
+http:
+  middlewares:
+    redirect-to-https:
+      redirectScheme:
+        scheme: https
+        permanent: true

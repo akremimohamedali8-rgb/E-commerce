@@ -1,0 +1,26 @@
+version: '3.8'
+
+services:
+  backend:
+    build: ./backend
+    container_name: tunisia_store_backend
+    env_file:
+      - ./backend/.env.production
+    volumes:
+      - ./backend/data:/app/data
+    ports:
+      - '4000:4000'
+    restart: unless-stopped
+
+  frontend:
+    build: ./frontend
+    container_name: tunisia_store_frontend
+    depends_on:
+      - backend
+    ports:
+      - '80:80'
+    restart: unless-stopped
+
+# Notes:
+# - SQLite file is kept on host at ./backend/data (persisted)
+# - Update backend/.env.production with a strong JWT_SECRET and proper CORS_ORIGIN before starting
